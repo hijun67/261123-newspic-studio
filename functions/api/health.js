@@ -9,7 +9,7 @@ export async function onRequest(context) {
   const data = {
     ok: true,
     service: "newspic-studio",
-    version: "1.3.0",
+    version: "1.4.0",
     time: new Date().toISOString(),
     features: {
       mirror: true,
@@ -23,7 +23,9 @@ export async function onRequest(context) {
       feedCategoryCount: MAIN_CATEGORY_IDS.length,
       feedLimit: 20,
       partners: true,
-      partnersSeed: 20,
+      partnersSource: "m.newspic.kr",
+      partnersLive: true,
+      partnersLimit: 20,
       partnersTracking: tracking,
       trackingDefault: PARTNER_TRACKING,
       cards: [4, 6, 8, 10],

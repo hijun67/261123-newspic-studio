@@ -1,13 +1,13 @@
-/* /api/feed — 10개 분류별 기사 목록 (공개 국내 RSS 기반 + 큐레이션 폴백)
+/* /api/feed — 10개 분류별 기사 목록 (공개 국내 RSS 기반, 고정 예시 채우기 없음)
  *
  *  GET ?category=all|economy|tech|society|politics|entertain|sports|health|life|realestate|global|partners
  *      &limit=20&pn=495
  *    → { ok, category, categories[], items[], fallback, fetchedAt, count }
  *
  *  - 실제 기사: 연합뉴스 카테고리 RSS(경제·산업·사회·정치·세계·문화·건강·스포츠·연예) + 이티뉴스(IT)
- *  - 분류당 기본 20건을 노출한다(limit 최대 20).
- *  - RSS가 모자라면 카테고리 큐레이션(_feedFallback.js)을 뒤에 채워 항상 20건에 가깝게 만든다.
- *  - 파트너스(partners): 뉴스픽 파트너스 고수익 콘텐츠 20건(_partners.js)을 그대로 돌려준다.
+ *  - 분류당 최대 20건. RSS에서 받아온 실시간 기사만 돌려준다(예시·큐레이션 글을 뒤에 채우지 않는다).
+ *  - RSS가 비면 빈 items + fallback:true + 안내 메시지(error)를 돌려준다.
+ *  - 파트너스(partners): 뉴스픽(m.newspic.kr) 실시간 핫기사(_newspicHot.js → _partners.js).
  *  - 뉴스픽 주소에는 파트너 코드(pn)와 추적 파라미터(lcp·cp·utm_source)가 병합된다.
  *  - KV(ARCHIVE)가 있으면 카테고리별 5분 캐시를 둔다.
  */
@@ -19,7 +19,6 @@ import {
   parsePartner,
   trackingFromEnv,
 } from "./_lib.js";
-import { curatedFor } from "./_feedFallback.js";
 import { buildPartnersHot } from "./_partners.js";
 
 export const FEED_CATEGORIES = [
@@ -232,25 +231,6 @@ function stripToPublic(item, partner, tracking) {
   };
 }
 
-function curatedItems(category, fallbackLimit) {
-  return curatedFor(category, fallbackLimit).map((item, index) => ({
-    id: "c" + category + index,
-    title: item.title,
-    summary: item.summary,
-    url: "",
-    partnerUrl: "",
-    partnerApplied: false,
-    site: item.site,
-    image: "",
-    publishedAt: "",
-    category: item.category,
-    source: "curated",
-    isFallback: true,
-    hot: false,
-    body: item.body,
-  }));
-}
-
 export async function buildFeed(categoryId, partner, env, limit = DEFAULT_LIMIT) {
   const tracking = trackingFromEnv(env);
   const category = FEED_CATEGORIES.find((item) => item.id === categoryId) || FEED_CATEGORIES[0];
@@ -303,27 +283,10 @@ export async function buildFeed(categoryId, partner, env, limit = DEFAULT_LIMIT)
     }
   });
 
-  const rssItems = collected
+  const items = collected
     .sort((a, b) => String(b.publishedAt || "").localeCompare(String(a.publishedAt || "")))
     .slice(0, limit)
     .map((item) => stripToPublic(item, partner, tracking));
-
-  /* RSS가 모자라면 큐레이션으로 뒤를 채워 분류당 20건 기준을 지킨다. */
-  let items = rssItems;
-  if (rssItems.length < limit) {
-    const curated = curatedItems(category.id, limit);
-    const extra = curated.filter((item) => !rssItems.some((rss) => rss.title === item.title));
-    if (category.id === "all") {
-      const merged = [];
-      for (let i = 0; i < limit; i += 1) {
-        if (rssItems[i]) merged.push(rssItems[i]);
-        if (extra[i] && merged.length < limit) merged.push(extra[i]);
-      }
-      items = merged.slice(0, limit);
-    } else {
-      items = [...rssItems, ...extra].slice(0, limit);
-    }
-  }
 
   const data = {
     ok: true,
@@ -331,13 +294,20 @@ export async function buildFeed(categoryId, partner, env, limit = DEFAULT_LIMIT)
     categoryName: category.name,
     categories: FEED_CATEGORIES.map((item) => ({ id: item.id, name: item.name, emoji: item.emoji })),
     items,
-    fallback: rssItems.length === 0,
+    fallback: items.length === 0,
     limit,
     fetchedAt: new Date().toISOString(),
     count: items.length,
+    ...(items.length
+      ? {}
+      : {
+          error: "실시간 RSS에서 기사를 받지 못했습니다.",
+          message: "예시 기사로 채우지 않습니다. 잠시 뒤 다시 시도하거나 기사 주소를 직접 입력해 주세요.",
+        }),
   };
 
-  if (kv) {
+  /* 빈 결과는 캐시하지 않는다(일시 장애가 5분간 굳지 않도록). */
+  if (kv && items.length) {
     try {
       await kv.put(cacheKey, JSON.stringify(data), { expirationTtl: CACHE_SECONDS });
     } catch (e) {
@@ -360,19 +330,16 @@ export async function onRequest(context) {
     const data = await buildFeed(category, partner, env, limit);
     return json(data);
   } catch (error) {
-    if (category === "partners") {
-      return json({ ok: true, category, items: [], fallback: true, count: 0, message: "파트너스 목록을 불러오지 못했습니다." });
-    }
-    const fallback = curatedItems(category, limit);
     return json({
       ok: true,
       category,
       categories: FEED_CATEGORIES.map((item) => ({ id: item.id, name: item.name, emoji: item.emoji })),
-      items: fallback,
+      items: [],
       fallback: true,
-      count: fallback.length,
+      count: 0,
       fetchedAt: new Date().toISOString(),
-      warning: "피드를 불러오지 못해 큐레이션 목록을 보여 줍니다.",
+      error: "피드를 불러오지 못했습니다.",
+      warning: "예시 기사로 채우지 않습니다. 잠시 뒤 다시 시도하거나 기사 주소를 직접 입력해 주세요.",
     });
   }
 }

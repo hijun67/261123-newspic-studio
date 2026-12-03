@@ -420,10 +420,11 @@ function renderFeedCategories() {
   }
 }
 
-function feedDate(value) {
+function feedDate(value, dateOnly) {
   if (!value) return "";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "";
+  if (dateOnly) return date.toLocaleDateString("ko-KR", { month: "2-digit", day: "2-digit" });
   return date.toLocaleString("ko-KR", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
 }
 
@@ -437,7 +438,8 @@ function renderFeedList() {
     $("feedHint").hidden = false;
     $("feedHint").textContent = state.feed.loading
       ? "분류별 기사를 불러오고 있습니다…"
-      : "피드를 불러오지 못했습니다. 위 주소 입력으로 직접 미러링하거나 잠시 뒤 다시 시도해 주세요.";
+      : (state.feed.error ? state.feed.error + " " : "") +
+        "위 주소 입력으로 직접 미러링하거나 잠시 뒤 다시 시도해 주세요.";
     return;
   }
 
@@ -486,7 +488,7 @@ function renderFeedList() {
     const site = document.createElement("span");
     site.textContent = item.site || "뉴스";
     meta.appendChild(site);
-    const date = feedDate(item.publishedAt);
+    const date = feedDate(item.publishedAt, item.dateOnly);
     if (date) {
       const dot = document.createElement("span");
       dot.textContent = "·";
@@ -542,15 +544,17 @@ async function loadFeed(category = state.feed.category) {
       state.feed.items = data.items;
       state.feed.fallback = Boolean(data.fallback);
       state.feed.partners = state.feed.category === "partners";
-      state.feed.error = "";
+      state.feed.error = data.error || data.warning || "";
       state.feed.loaded = true;
       if (status) {
         if (state.feed.category === "partners") {
-          status.textContent = data.linked
-            ? `파트너스 고수익 ${data.items.length}건 · ${data.source === "kv" ? "KV 최신" : "시드"}`
-            : `고수익형 큐레이션 ${data.items.length}건 · 파트너스 미연동`;
-        } else if (data.fallback) {
-          status.textContent = `큐레이션 ${data.items.length}건`;
+          const sourceLabel =
+            { newspic: "뉴스픽 핫기사 실시간", kv: "직접 등록", "kv+newspic": "직접 등록+실시간" }[data.source] || "";
+          status.textContent = data.items.length
+            ? `파트너스 고수익 ${data.items.length}건${sourceLabel ? " · " + sourceLabel : ""}`
+            : "뉴스픽 핫기사 불러오기 실패";
+        } else if (!data.items.length) {
+          status.textContent = "실시간 기사 없음";
         } else {
           status.textContent = `실시간 ${data.items.length}건 · 5분 캐시`;
         }

@@ -1,9 +1,10 @@
 /* ============================================================
-   뉴스픽 스튜디오 | /api/partners-hot — 뉴스픽 파트너스 '고수익 콘텐츠' 어댑터
+   뉴스픽 스튜디오 | /api/partners-hot — 뉴스픽 파트너스 '고수익' 어댑터
    - GET  ?pn=495&limit=20
-       → { ok, linked, source:"kv"|"seed"|"curated", items[], note }
+       → { ok, linked, source:"newspic"|"kv"|"kv+newspic"|"none", items[], note }
+       뉴스픽(m.newspic.kr) 실시간 핫기사 + 직접 등록 목록(KV p:hot)
    - POST { items:[{title,nid,pn,site,image,summary}] }
-       → KV(p:hot) 갱신. 로그인 세션 또는 헤더 x-partners-seed-key 필요.
+       → KV(p:hot)에 직접 등록. 로그인 세션 또는 헤더 x-partners-seed-key 필요.
    - 링크에는 파트너스 추적 파라미터(lcp·cp·utm_source)가 항상 붙는다.
    ============================================================ */
 
