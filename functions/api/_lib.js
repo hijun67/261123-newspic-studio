@@ -427,6 +427,28 @@ export const PARTNER_TRACKING = {
   utmSource: "np260905v9sIx86b",
 };
 
+/* 기본 파트너 코드 (pn)
+ * - 화면에서 별도 코드를 입력하지 않으면 이 코드가 모든 뉴스픽 기사 링크에 적용된다.
+ *   (기사 원래 pn 은 원문 언론사 코드라 클릭 수익이 본인 계정에 잡히지 않는다)
+ * - 사용자가 다른 코드를 입력하면 그 값이 우선한다.
+ * - Cloudflare Pages 환경변수(PARTNERS_DEFAULT_PN)로 갈아끼울 수 있다.
+ */
+export const DEFAULT_PN = "661";
+
+export function defaultPartnerCode(env) {
+  const source = env || {};
+  return normalizeSpace(source.PARTNERS_DEFAULT_PN || "") || DEFAULT_PN;
+}
+
+/** 요청의 pn 값 → 실제 병합에 쓸 파트너 객체 (값이 없으면 기본 파트너 pn=661) */
+export function resolvePartner(input, { env, off = false } = {}) {
+  if (off) return null;
+  const parsed = parsePartner(input || "");
+  if (parsed && parsed.code) return parsed;
+  const code = defaultPartnerCode(env);
+  return { code, raw: "pn=" + code, kind: "default", isDefault: true };
+}
+
 export function trackingFromEnv(env) {
   const source = env || {};
   return {

@@ -1,7 +1,7 @@
 /* /api/health — 배포 상태·기능 확인 */
 import { MAIN_CATEGORY_IDS } from "./feed.js";
 import { providers } from "./auth/_session.js";
-import { PARTNER_TRACKING, trackingFromEnv } from "./_lib.js";
+import { defaultPartnerCode, PARTNER_TRACKING, trackingFromEnv } from "./_lib.js";
 
 export async function onRequest(context) {
   const env = (context && context.env) || {};
@@ -26,6 +26,7 @@ export async function onRequest(context) {
       partnersSource: "m.newspic.kr",
       partnersLive: true,
       partnersLimit: 20,
+      partnersDefaultPn: defaultPartnerCode(env),
       partnersTracking: tracking,
       trackingDefault: PARTNER_TRACKING,
       cards: [4, 6, 8, 10],

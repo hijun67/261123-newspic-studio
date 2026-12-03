@@ -25,7 +25,7 @@ import {
   makeArticleId,
   mergePartnerUrl,
   normalizeSpace,
-  parsePartner,
+  resolvePartner,
   trackingFromEnv,
 } from "./_lib.js";
 import { findPreset, PRESETS } from "./_presets.js";
@@ -248,8 +248,9 @@ async function listArticles(kv, q) {
   }
 }
 
-async function handleUrl(payload, kv, tracking) {
-  const partner = parsePartner(payload.pn || payload.partner || payload.partnerCode || "");
+async function handleUrl(payload, kv, tracking, env) {
+  /* pn 을 비워 두면 기본 파트너 코드(pn=661)가 붙는다. */
+  const partner = resolvePartner(payload.pn || payload.partner || payload.partnerCode || "", { env });
   const rawUrl = normalizeSpace(payload.url || payload.articleUrl || "");
   if (!rawUrl) {
     return json({ ok: false, code: "empty_url", message: "기사 주소를 입력해 주세요." }, 400);
@@ -334,8 +335,8 @@ async function handleUrl(payload, kv, tracking) {
   return json({ ok: true, article, storage: saved ? "kv" : "none", warnings });
 }
 
-async function handleManual(payload, kv, tracking) {
-  const partner = parsePartner(payload.pn || payload.partner || payload.partnerCode || "");
+async function handleManual(payload, kv, tracking, env) {
+  const partner = resolvePartner(payload.pn || payload.partner || payload.partnerCode || "", { env });
   const title = normalizeSpace(payload.title || "");
   const body = String(payload.body || "").slice(0, 30000);
   if (!title && !body) {
@@ -364,9 +365,9 @@ async function handleManual(payload, kv, tracking) {
   return json({ ok: true, article, storage: saved ? "kv" : "none", warnings: ["직접 붙여넣은 기사로 저장했습니다."] });
 }
 
-async function handlePreset(payload, kv, tracking) {
+async function handlePreset(payload, kv, tracking, env) {
   const preset = findPreset(String(payload.preset || "")) || PRESETS[0];
-  const partner = parsePartner(payload.pn || payload.partner || payload.partnerCode || "");
+  const partner = resolvePartner(payload.pn || payload.partner || payload.partnerCode || "", { env });
   const article = makeArticle({
     title: preset.title,
     subtitle: preset.description,
@@ -435,10 +436,10 @@ export async function onRequest(context) {
   }
 
   try {
-    if (payload.preset) return await handlePreset(payload, kv, tracking);
+    if (payload.preset) return await handlePreset(payload, kv, tracking, env);
     const manual = payload.manual === true || (!payload.url && (payload.title || payload.body));
-    if (manual) return await handleManual(payload, kv, tracking);
-    const response = await handleUrl(payload, kv, tracking);
+    if (manual) return await handleManual(payload, kv, tracking, env);
+    const response = await handleUrl(payload, kv, tracking, env);
     /* URL 실패 시에도 화면이 바로 쓸 수 있도록 4컷 뼈대를 함께 내려준다 */
     if (response.status === 200) {
       const data = await response.clone().json();

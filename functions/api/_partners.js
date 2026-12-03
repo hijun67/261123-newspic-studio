@@ -6,7 +6,7 @@
  * - 직접 등록 목록(KV `p:hot`, POST /api/partners-hot)이 있으면 실시간 핫기사보다 먼저 놓는다.
  * - 링크에는 파트너스 추적 파라미터(lcp·cp·utm_source)가 항상 붙고, 사용자가 입력한 pn 이 있으면 그 값이 우선한다.
  */
-import { mergePartnerUrl, normalizeSpace, PARTNER_TRACKING } from "./_lib.js";
+import { defaultPartnerCode, mergePartnerUrl, normalizeSpace, PARTNER_TRACKING } from "./_lib.js";
 import { fetchNewspicHot } from "./_newspicHot.js";
 
 export const PARTNERS_KV_KEY = "p:hot";
@@ -98,26 +98,27 @@ export async function writePartnerItems(kv, items, tracking) {
   return true;
 }
 
-/** 실시간 핫기사 → 파트너스 항목(추적 파라미터·사용자 pn 병합). */
-function hotToPartner(article, index, tracking, userCode) {
+/** 실시간 핫기사 → 파트너스 항목(추적 파라미터·파트너 코드 병합). */
+function hotToPartner(article, index, tracking, code) {
   const link = normalizeSpace(article && article.link ? article.link : "");
   if (!link) return null;
-  const url = mergePartnerUrl(link, null, tracking);
-  const partnerUrl = userCode ? mergePartnerUrl(link, { code: userCode }, tracking) : url;
+  /* 기사 원래 pn(원문 언론사 코드) 대신 내 파트너 코드를 붙인다. */
+  const url = mergePartnerUrl(link, code ? { code } : null, tracking);
   return {
     id: "nh" + (article.nid || index + 1),
     rank: index + 1,
     title: normalizeSpace(article.title || "").slice(0, 200),
     summary: normalizeSpace(article.summary || "").slice(0, 300),
     url,
-    partnerUrl,
-    partnerApplied: Boolean(userCode && partnerUrl !== url),
+    partnerUrl: url,
+    partnerApplied: Boolean(code && url !== link),
     site: normalizeSpace(article.site || "뉴스픽").slice(0, 40),
     image: normalizeSpace(article.image || ""),
     publishedAt: normalizeSpace(article.publishedAt || ""),
     dateOnly: Boolean(article.publishedAt),
     nid: normalizeSpace(article.nid || ""),
-    pn: normalizeSpace(article.pn || ""),
+    pn: normalizeSpace(code || ""),
+    sourcePn: normalizeSpace(article.pn || ""),
     category: "partners",
     source: "newspic",
     hot: true,
@@ -127,23 +128,24 @@ function hotToPartner(article, index, tracking, userCode) {
 }
 
 /** KV 직접 등록 항목 → 파트너스 응답 항목 */
-function manualToPartner(item, index, tracking, userCode) {
+function manualToPartner(item, index, tracking, code) {
   const url = item.url;
-  const partnerUrl = userCode && url ? mergePartnerUrl(url, { code: userCode }, tracking) : url;
+  const partnerUrl = code && url ? mergePartnerUrl(url, { code }, tracking) : url;
   return {
     id: "ph" + (item.nid || index + 1),
     rank: index + 1,
     title: item.title,
     summary: item.summary,
-    url,
+    url: partnerUrl,
     partnerUrl,
-    partnerApplied: Boolean(userCode && partnerUrl !== url),
+    partnerApplied: Boolean(code && url && partnerUrl !== url),
     site: item.site,
     image: item.image,
     publishedAt: "",
     dateOnly: false,
     nid: item.nid,
-    pn: item.pn,
+    pn: normalizeSpace(code || item.pn || ""),
+    sourcePn: item.pn || "",
     category: "partners",
     source: "kv",
     hot: true,
@@ -157,7 +159,8 @@ function manualToPartner(item, index, tracking, userCode) {
  * 실패하면 고정 시드 대신 빈 items + error/안내 메시지.
  */
 export async function buildPartnersHot({ env, kv, pn, tracking, limit = PARTNERS_MAX, fetchImpl, now } = {}) {
-  const usercode = normalizeSpace(pn || "");
+  /* 사용자가 입력한 pn 이 없으면 기본 파트너 코드(pn=661)를 쓴다. */
+  const usercode = normalizeSpace(pn || "") || defaultPartnerCode(env);
   const track = tracking === false ? null : tracking || PARTNER_TRACKING;
   const warnings = [];
 

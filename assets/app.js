@@ -38,6 +38,11 @@ const LS = {
   guest: "newspic-studio:guest",
 };
 
+/* 기본 파트너 코드 — 입력칸을 비우면 이 코드(pn=661)가 링크에 붙는다.
+ * (기사 원래 pn 은 원문 언론사 코드라 클릭 수익이 본인 계정에 잡히지 않는다)
+ */
+const DEFAULT_PARTNER_CODE = "661";
+
 const KIND_LABEL = {
   cover: "표지 훅",
   summary: "3줄 요약",
@@ -76,7 +81,7 @@ const state = {
   promptSource: "",
   promptToken: 0,
   articleImageEl: null,
-  partnerCode: "",
+  partnerCode: DEFAULT_PARTNER_CODE,
   storage: "unknown",
   archive: [],
   byok: { provider: "free", openai: "", gemini: "", model: "" },
@@ -2696,7 +2701,7 @@ function loadSettings() {
   const byok = readJson(LS.byok, state.byok);
   state.byok = { provider: "free", openai: "", gemini: "", model: "", ...byok };
   const prefs = readJson(LS.prefs, {});
-  state.partnerCode = prefs.partnerCode || "";
+  state.partnerCode = prefs.partnerCode || DEFAULT_PARTNER_CODE;
   state.style = prefs.style || "photo";
   state.imageMode = prefs.imageMode === "ai" ? "ai" : "article";
   state.cardImageMode = prefs.cardImageMode === "ai" ? "ai" : "article";
@@ -2744,7 +2749,9 @@ function savePrefs() {
 
 function applyPartnerCode() {
   const value = $("partnerCode").value.trim().replace(/^pn=/, "");
-  state.partnerCode = value;
+  /* 비워 두면 기본 파트너 코드(pn=661)로 되돌린다 — 링크 수익이 본인 계정으로 잡히도록. */
+  state.partnerCode = value || DEFAULT_PARTNER_CODE;
+  if ($("partnerCode").value !== state.partnerCode) $("partnerCode").value = state.partnerCode;
   savePrefs();
   if (!state.article) return;
   state.article.partnerUrl = partnerUrlNow();

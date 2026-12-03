@@ -30,7 +30,7 @@
     <span id="autofillBadge" class="pill" title="저장된 채널 계정으로 본문·서명·인텐트 URL을 자동 입력합니다">⚡ 저장된 계정 일괄 자동입력 · 0/6</span>
     <label class="field inline" for="partnerCode">
       <span>파트너 코드</span>
-      <input id="partnerCode" name="partnerCode" inputmode="numeric" placeholder="pn 코드" autocomplete="off" aria-describedby="partnerHint" title="뉴스픽 파트너 코드 (pn)">
+      <input id="partnerCode" name="partnerCode" inputmode="numeric" placeholder="pn 코드 (기본 661)" autocomplete="off" aria-describedby="partnerHint" title="뉴스픽 파트너 코드 (pn) — 비워 두면 기본 661 적용">
     </label>
     <span id="storagePill" class="pill" title="아카이브 저장 위치">아카이브 확인 중…</span>
     <button id="authBtn" class="btn ghost" type="button">로그인 / 회원가입</button>
@@ -99,7 +99,7 @@
             </label>
             <button class="btn primary" id="mirrorBtn" type="submit">텍스트로 미러링</button>
           </form>
-          <p id="partnerHint" class="hint">파트너 코드를 넣으면 저장되는 원문 링크에 <code>&amp;pn=</code> 이 자동으로 붙습니다.</p>
+          <p id="partnerHint" class="hint">파트너 코드를 비우면 기본 <code>pn=661</code>(내 코드)이 저장되는 원문 링크에 자동으로 붙습니다. 다른 코드를 넣으면 그 값이 우선합니다.</p>
 
           <div class="preset-block">
             <span class="label">주소가 막히면 예시 기사로 먼저 확인</span>
